@@ -41,10 +41,11 @@ public/audio/*.mp3
 public/audio/voices/*.wav
 public/audio/voices/*.mp3
 
-# Work plans are tracked: tasks/<name>/PLAN.md, TODO.md and steps/. Everything else in
+# Work plans are tracked: tasks/<name>.md notes, tasks/<name>/PLAN.md, TODO.md and steps/. Everything else in
 # a task folder (commission output: rendered MP3s, piece JSON) stays local.
 tasks/**
 !tasks/*/
+!tasks/*.md
 !tasks/*/PLAN.md
 !tasks/*/TODO.md
 !tasks/*/steps/
