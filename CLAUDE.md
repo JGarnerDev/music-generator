@@ -26,7 +26,8 @@ Claude-specific working rules that don't belong in the human-facing README.
 - **Long-running processes go through `node scripts/run.ts`.** `npm run app` starts
   the bench at <http://localhost:5175/> or reuses the one running; `job
   transcribe|render|study-render -- <flags>` runs those unless one is already
-  running; `list` shows what's running, `stop <name>` stops it. A hook blocks the
+  running (`job <name> --detach -- <flags>` runs it in the background, surviving a Claude
+  Code restart, and `wait <name>` blocks until it ends); `list` shows what's running, `stop <name>` stops it. A hook blocks the
   direct forms (`npx vite`, `npm run transcribe` …) and, when the session ends, stops the servers the
   session started (`npm run app -- --keep` survives). Config: `scripts/run.json`. The
   script is the hub starter's copy (positional commands, shared across projects);

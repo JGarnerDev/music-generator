@@ -9,6 +9,12 @@ updated: 2026-11-26
 
 Grouped `Added` / `Changed` / `Removed` / `Fixed`. New compositions, palettes, voices, plans and renders stay out; they live in git history. The version in [`VERSION`](VERSION) (and `version` in `package.json`) always matches the top entry below.
 
+## [0.6.0] — 2026-12-02
+
+### Added
+
+- `scripts/run.ts` (the hub starter's copy): `job <name> --detach -- <flags>` runs a long job in the background, logging to `.run/<name>.log`; it survives a Claude Code restart and records its exit code. `wait <name>` blocks until it ends, then prints the exit code and the log's tail.
+
 ## [0.5.1] — 2026-11-26
 
 ### Changed

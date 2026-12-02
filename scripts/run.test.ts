@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import {
-  claimJob, guardViolation, parseConfig, pidAlive, prune, RunError, stop, up, urlAnswers,
+  claimJob, guardViolation, parseConfig, pidAlive, prune, RunError, startDetachedJob, stop, up,
+  urlAnswers, waitJob,
 } from "./run.ts"; // prettier-ignore
 
 async function freePort(): Promise<number> {
@@ -119,6 +120,61 @@ describe("registry", () => {
     const first = await claimJob(root, config, "transcribe", ["session 14"]);
     assert.equal(first.command, 'echo hi "session 14"');
     await assert.rejects(claimJob(root, config, "transcribe", []), /already running: pid \d+/);
+    rmSync(root, { recursive: true, force: true });
+  });
+});
+
+describe("detached jobs", () => {
+  const raw = { jobs: { slow: { command: "node slow.js" } } };
+
+  function jobProject(): string {
+    const root = project(raw);
+    writeFileSync(
+      join(root, "slow.js"),
+      `console.log("args", process.argv.slice(2).join(" "));` +
+        `setTimeout(() => { console.log("done"); process.exit(3); }, 1500);`,
+    );
+    return root;
+  }
+
+  test("runs in the background, kept past session end, and wait reports its exit code and log", async () => {
+    const root = jobProject();
+    const config = parseConfig(raw);
+    process.env.RUN_SESSION_ID = "session-d";
+    const entry = await startDetachedJob(root, config, "slow", ["a b"]);
+    assert.notEqual(entry.pid, process.pid);
+    assert.equal(entry.keep, true);
+    assert.ok(pidAlive(entry.pid));
+    assert.deepEqual(stop(root, { session: "session-d" }), []);
+    await assert.rejects(startDetachedJob(root, config, "slow", []), /already running/);
+    const result = await waitJob(root, "slow", { poll_ms: 100 });
+    assert.equal(result.ran, true);
+    assert.equal(result.exit?.code, 3);
+    assert.match(result.log, /args a b\s+done/);
+    assert.deepEqual(prune(root).live, []);
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  test("wait on a job that already ended returns the recorded exit at once", async () => {
+    const root = jobProject();
+    await startDetachedJob(root, parseConfig(raw), "slow", []);
+    await waitJob(root, "slow", { poll_ms: 100 });
+    const again = await waitJob(root, "slow");
+    assert.equal(again.ran, false);
+    assert.equal(again.exit?.code, 3);
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  test("stop kills a detached job", async () => {
+    const root = jobProject();
+    const entry = await startDetachedJob(root, parseConfig(raw), "slow", []);
+    assert.deepEqual(
+      stop(root, { name: "slow" }).map((e) => e.name),
+      ["slow"],
+    );
+    for (let i = 0; i < 20 && pidAlive(entry.pid); i++)
+      await new Promise((r) => setTimeout(r, 100));
+    assert.equal(pidAlive(entry.pid), false);
     rmSync(root, { recursive: true, force: true });
   });
 });

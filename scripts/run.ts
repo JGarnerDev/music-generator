@@ -6,12 +6,17 @@
 //   node scripts/run.ts list                 what's running (dead entries are pruned first)
 //   node scripts/run.ts up <server> [--keep] start the server, or print the one already running
 //   node scripts/run.ts job <job> [-- args]  run a job in the foreground; refuses if it's already running
+//   node scripts/run.ts job <job> --detach [-- args]
+//                                            run it in the background, logging to .run/<job>.log
+//   node scripts/run.ts wait <job>           wait for a job to end; print its exit code and log tail
 //   node scripts/run.ts stop <name>|--all    stop one, or everything this project started
 //   node scripts/run.ts prune                drop entries whose process is gone
 //   node scripts/run.ts hook <event>         Claude Code hooks: session-start, session-end, pre-bash
 //
 // Servers run detached and log to .run/<name>.log. A server started by a Claude session is
-// stopped when that session ends, unless started with --keep. Jobs inherit the terminal.
+// stopped when that session ends, unless started with --keep. Foreground jobs inherit the
+// terminal and die with it. Detached jobs log to .run/<name>.log, survive the session (and a
+// Claude Code restart) and record their exit code in .run/<name>.exit.
 
 import { spawn, spawnSync } from "node:child_process";
 import {
@@ -52,6 +57,8 @@ export const RUN_SCRIPT = "scripts/run.ts";
 const NAME_RE = /^[a-z][a-z0-9-]*$/;
 const LOCK_WAIT_MS = 30_000;
 const POLL_MS = 500;
+const WAIT_POLL_MS = 2000;
+const SELF = fileURLToPath(import.meta.url);
 
 export class RunError extends Error {}
 
@@ -217,6 +224,18 @@ export async function portOpen(
 const runDir = (root: string): string => join(root, ".run");
 const entryPath = (root: string, name: string): string => join(runDir(root), `${name}.json`);
 export const logPath = (root: string, name: string): string => join(runDir(root), `${name}.log`);
+export const exitPath = (root: string, name: string): string => join(runDir(root), `${name}.exit`);
+
+/** How a detached job ended, as its supervisor recorded it. */
+export type JobExit = { code: number; finished: string };
+
+export function readExit(root: string, name: string): JobExit | null {
+  try {
+    return JSON.parse(readFileSync(exitPath(root, name), "utf8")) as JobExit;
+  } catch {
+    return null;
+  }
+}
 
 function readEntry(root: string, name: string): Entry | null {
   try {
@@ -354,31 +373,110 @@ function tail(path: string, { lines = 15 }: { lines?: number } = {}): string {
   }
 }
 
-/** Claim the job's slot, or throw saying who holds it. The caller runs the job, then calls release(). */
+function jobCommand(config: Config, name: string, args: string[]): string {
+  const spec = config.jobs[name];
+  if (!spec)
+    throw new RunError(`no job '${name}'. Jobs: ${Object.keys(config.jobs).join(", ") || "none"}`);
+  return [spec.command, ...args.map(quoteArg)].join(" ");
+}
+
+function refuseIfRunning(root: string, name: string): void {
+  const existing = readEntry(root, name);
+  if (existing && pidAlive(existing.pid)) {
+    throw new RunError(
+      `${name} is already running: pid ${existing.pid}, since ${existing.started}, session ${existing.session}\n` +
+        `  ${existing.command}\n` +
+        `Wait for it: node ${RUN_SCRIPT} wait ${name}, or stop it: node ${RUN_SCRIPT} stop ${name}`,
+    );
+  }
+}
+
+/** Claim the job's slot for this process, or throw saying who holds it. The caller runs the job, then removes the entry. */
 export async function claimJob(
   root: string,
   config: Config,
   name: string,
   args: string[],
 ): Promise<Entry> {
-  const spec = config.jobs[name];
-  if (!spec)
-    throw new RunError(`no job '${name}'. Jobs: ${Object.keys(config.jobs).join(", ") || "none"}`);
+  const command = jobCommand(config, name, args);
   return withLock(root, name, async () => {
-    const existing = readEntry(root, name);
-    if (existing && pidAlive(existing.pid)) {
-      throw new RunError(
-        `${name} is already running: pid ${existing.pid}, since ${existing.started}, session ${existing.session}\n` +
-          `  ${existing.command}\nWait for it to finish, or stop it: node ${RUN_SCRIPT} stop ${name}`,
-      );
-    }
+    refuseIfRunning(root, name);
     const entry: Entry = {
-      name, kind: "job", pid: process.pid, command: [spec.command, ...args.map(quoteArg)].join(" "),
+      name, kind: "job", pid: process.pid, command,
       url: null, session: currentSession(), keep: false, started: new Date().toISOString(),
     }; // prettier-ignore
     writeEntry(root, entry);
     return entry;
   });
+}
+
+/**
+ * Start the job in the background under a small supervisor (this script's `_supervise`), which
+ * logs to .run/<name>.log and writes .run/<name>.exit when the job ends. The entry is kept, so
+ * the session-end hook leaves it running; `stop <name>` still stops it.
+ */
+export async function startDetachedJob(
+  root: string,
+  config: Config,
+  name: string,
+  args: string[],
+): Promise<Entry> {
+  const command = jobCommand(config, name, args);
+  return withLock(root, name, async () => {
+    refuseIfRunning(root, name);
+    rmSync(exitPath(root, name), { force: true });
+    mkdirSync(runDir(root), { recursive: true });
+    const log = openSync(logPath(root, name), "w");
+    const child = spawn(process.execPath, [SELF, "_supervise", root, name, command], {
+      cwd: root,
+      detached: true,
+      windowsHide: true,
+      stdio: ["ignore", log, log],
+    });
+    closeSync(log);
+    child.unref();
+    if (child.pid === undefined) throw new RunError(`${name}: could not start '${command}'`);
+    const entry: Entry = {
+      name, kind: "job", pid: child.pid, command,
+      url: null, session: currentSession(), keep: true, started: new Date().toISOString(),
+    }; // prettier-ignore
+    writeEntry(root, entry);
+    return entry;
+  });
+}
+
+/** The detached side: run the command with this process's output (the log), then record its exit. */
+async function supervise(root: string, name: string, command: string): Promise<number> {
+  const child = spawn(command, { cwd: root, shell: true, stdio: "inherit", windowsHide: true });
+  const code = await new Promise<number>((res) => {
+    child.on("error", (e) => {
+      console.error(`could not start: ${e.message}`);
+      res(1);
+    });
+    child.on("exit", (c) => res(c ?? 1));
+  });
+  const exit: JobExit = { code, finished: new Date().toISOString() };
+  writeFileSync(exitPath(root, name), JSON.stringify(exit) + "\n");
+  if (readEntry(root, name)?.pid === process.pid) removeEntry(root, name);
+  return code;
+}
+
+export type WaitResult = { ran: boolean; exit: JobExit | null; log: string };
+
+/**
+ * Block until the named job's process is gone. `ran` is false if it wasn't running when called.
+ * `exit` is what a detached job recorded; null for a foreground job, whose code only its terminal saw.
+ */
+export async function waitJob(
+  root: string,
+  name: string,
+  { poll_ms = WAIT_POLL_MS }: { poll_ms?: number } = {},
+): Promise<WaitResult> {
+  const entry = readEntry(root, name);
+  const ran = entry !== null && pidAlive(entry.pid);
+  if (ran) while (pidAlive(entry.pid)) await new Promise((r) => setTimeout(r, poll_ms));
+  if (entry && readEntry(root, name)?.pid === entry.pid) removeEntry(root, name);
+  return { ran, exit: readExit(root, name), log: tail(logPath(root, name)) };
 }
 
 export function quoteArg(arg: string): string {
@@ -530,10 +628,34 @@ export async function main(argv: string[], root: string): Promise<number> {
       return 0;
     }
     case "job": {
-      const [name, sep, ...args] = rest;
-      if (!name || (sep !== undefined && sep !== "--"))
-        throw new RunError("usage: run.ts job <job> [-- args...]");
-      return runJob(root, loadConfig(root), name, args);
+      const [name, ...more] = rest;
+      const detach = more[0] === "--detach";
+      const [sep, ...args] = detach ? more.slice(1) : more;
+      if (!name || name.startsWith("-") || (sep !== undefined && sep !== "--"))
+        throw new RunError("usage: run.ts job <job> [--detach] [-- args...]");
+      if (!detach) return runJob(root, loadConfig(root), name, args);
+      const entry = await startDetachedJob(root, loadConfig(root), name, args);
+      console.log(
+        `started ${name} in the background (pid ${entry.pid}, log .run/${name}.log)\n` +
+          `  ${entry.command}\nWait for it: node ${RUN_SCRIPT} wait ${name}`,
+      );
+      return 0;
+    }
+    case "wait": {
+      const name = onlyArg(rest, "usage: run.ts wait <job>");
+      const { ran, exit, log } = await waitJob(root, name);
+      if (!ran && !exit) throw new RunError(`${name} is not running and left no exit record`);
+      const how = exit
+        ? `exit code ${exit.code}, finished ${exit.finished}`
+        : "exit code unknown (it ran in the foreground)";
+      console.log(`${name} ${ran ? "finished" : "was not running"}: ${how}\n${log}`);
+      return exit?.code ?? 0;
+    }
+    case "_supervise": {
+      const [jobRoot, name, command] = rest;
+      if (rest.length !== 3 || !jobRoot || !name || !command)
+        throw new RunError("internal: run.ts _supervise <root> <name> <command>");
+      return supervise(jobRoot, name, command);
     }
     case "stop": {
       const target = onlyArg(rest, "usage: run.ts stop <name>|--all");
@@ -547,7 +669,7 @@ export async function main(argv: string[], root: string): Promise<number> {
       return hook(root, onlyArg(rest, "usage: run.ts hook session-start|session-end|pre-bash"));
     default:
       throw new RunError(
-        "usage: run.ts list | up <server> [--keep] | job <job> [-- args] | stop <name>|--all | prune",
+        "usage: run.ts list | up <server> [--keep] | job <job> [--detach] [-- args] | wait <job> | stop <name>|--all | prune",
       );
   }
 }
