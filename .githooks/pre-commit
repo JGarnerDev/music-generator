@@ -78,6 +78,20 @@ if staged '*.py'; then
   fi
 fi
 
+# Task notes: frontmatter, and a TODO.md line linking each (hub PREFERENCES.md, Task list).
+if [ -d tasks ]; then
+  project=$(basename "$(pwd)")
+  if ! command -v uv >/dev/null 2>&1; then
+    echo "pre-commit: uv not found; skipping the task check (install uv)" >&2
+  elif [ -d ../notes-kit ]; then
+    uv run --quiet --project ../notes-kit notes-kit tasks . --project "$project" --check || status=1
+  elif grep -q '"notes-kit' pyproject.toml 2>/dev/null; then
+    uv run --quiet notes-kit tasks . --project "$project" --check || status=1
+  else
+    echo "pre-commit: notes-kit not found; skipping the task check" >&2
+  fi
+fi
+
 if [ "$status" -ne 0 ]; then
   echo "pre-commit: lint errors above block this commit. Fix them, then add how to avoid each" >&2
   echo "pre-commit: one to .claude/rules/LINT.md." >&2

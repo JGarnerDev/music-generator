@@ -1,10 +1,9 @@
 ---
-title: Redwater Act 1 — progress
-purpose: Item-by-item tracker for tasks/redwater/PLAN.md. Resume point between sessions.
-audience: [claude, human]
+type: task
+summary: "Redwater Act 1, music for the dnd engine's Redwater campaign, 23 of 33 pieces left"
+status: open
+next_by: claude
 updated: 2026-08-19
-read_order: 1
-see_also: [tasks/redwater/PLAN.md, docs/looping.md, docs/taste.md, docs/hooks.md]
 ---
 
 # Redwater, Act 1 — progress

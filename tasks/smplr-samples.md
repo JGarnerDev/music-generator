@@ -1,7 +1,9 @@
 ---
-type: doc
-purpose: Notes for the P1 item "sampled instruments and kit via smplr". Blocked on Jeff's decision.
-audience: [claude, human]
+type: task
+summary: "Sampled instruments and kit via `smplr`, blocked on Jeff's choice of how packs load"
+status: waiting
+next_by: jeff
+waits_on: ["Jeff's pick of how sample packs load"]
 updated: 2026-11-28
 ---
 

@@ -1,7 +1,8 @@
 ---
-type: doc
-purpose: Notes for the P2 items, splitting the web app into its own deployable folder and hosting it on Cloudflare.
-audience: [claude, human]
+type: task
+summary: "Split the web app into its own deployable folder and host it on Cloudflare"
+status: open
+next_by: claude
 updated: 2026-11-28
 ---
 
