@@ -16,6 +16,7 @@ An index: one line per open item, linking its notes in `tasks/` where it has any
 
 ## Tasks
 
+- [ ] The keys app becomes a React Native app on jeff-ui-native: [`jeff-ui-project`](../jeff-ui-project/tasks/phone-apps-native.md)
 - [ ] Redwater Act 1, music for the dnd engine's Redwater campaign: [`tasks/redwater/TODO.md`](tasks/redwater/TODO.md)
 - [ ] Browser check of the jeff-ui pages (0.4.0) on a phone: studies height, tag shelf labels, set strip, keys settings, piano colors
 
