@@ -22,8 +22,6 @@ An index: one line per open item, linking its notes in `tasks/` where it has any
 
 ## P1: make the core loop good
 
-- [ ] Sampled instruments and kit via `smplr`, blocked on Jeff's choice of how packs load: [`tasks/smplr-samples.md`](tasks/smplr-samples.md)
-
 ## P2: app architecture and hosting
 
 - [ ] Split the web app into its own deployable folder: [`tasks/app-hosting.md`](tasks/app-hosting.md)
@@ -52,4 +50,4 @@ An index: one line per open item, linking its notes in `tasks/` where it has any
 
 Name and link only; notes are in `tasks/backlog/`. Don't open them or suggest these as next work unless Jeff asks.
 
-(none yet)
+- [Sampled instruments and kit via smplr](tasks/backlog/smplr-samples.md)

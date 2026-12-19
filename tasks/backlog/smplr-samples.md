@@ -1,10 +1,9 @@
 ---
 type: task
 summary: "Sampled instruments and kit via `smplr`, blocked on Jeff's choice of how packs load"
-status: waiting
+status: backlog
 next_by: jeff
-waits_on: ["Jeff's pick of how sample packs load"]
-updated: 2026-11-28
+updated: 2026-12-19
 ---
 
 # Sampled instruments and kit via `smplr`
