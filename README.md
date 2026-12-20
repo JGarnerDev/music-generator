@@ -4,7 +4,7 @@ purpose: Router and first-principles for the project. Read this before diving in
 audience: [claude, human]
 updated: 2026-11-12
 read_order: 1
-see_also: [CLAUDE.md, docs/vision.md, docs/rendering.md, docs/palette-authoring.md]
+see_also: [AGENTS.md, CLAUDE.md, docs/vision.md, docs/rendering.md, docs/palette-authoring.md]
 ---
 
 # music-generator

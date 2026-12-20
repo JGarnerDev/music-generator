@@ -53,15 +53,15 @@ with depth on demand. This doc holds the *why*; the
 ## Repository mandates
 
 These are enforced across [README.md](../README.md) and
-[CLAUDE.md](../CLAUDE.md):
+[AGENTS.md](../AGENTS.md) (with [CLAUDE.md](../CLAUDE.md) for Claude-only additions):
 
 - Every markdown file has detailed frontmatter; read frontmatter before the body
   for context efficiency.
 - Promote scripts for repeatable deterministic work; when unscripted work proves
   repeatable, script it.
 - `README.md` is the router — where to find things and the fundamental
-  principles. `CLAUDE.md` holds instructions but mostly points to the readme.
-- Keep both readme and CLAUDE.md at a reasonable size. A subject that outgrows
+  principles. `AGENTS.md` holds instructions but mostly points to the readme.
+- Keep both readme and AGENTS.md at a reasonable size. A subject that outgrows
   them gets its own progressively-disclosed doc.
 - File structure emerges as work proceeds; it should serve workshopping,
   creating, describing, and playing music through conversation.

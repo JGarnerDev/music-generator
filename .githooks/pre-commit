@@ -10,7 +10,7 @@
 # Setup, once per clone: git config core.hooksPath .githooks
 # Tools: npm i -g markdownlint-cli2@0.24.2; prettier and oxlint are devDependencies (npm install);
 # ruff runs through uvx at the version below.
-# After fixing a lint error by hand, add how to avoid it to .claude/rules/LINT.md.
+# After fixing a lint error by hand, add how to avoid it to AGENTS.md (Lint).
 
 RUFF=ruff@0.17.6
 
@@ -94,6 +94,6 @@ fi
 
 if [ "$status" -ne 0 ]; then
   echo "pre-commit: lint errors above block this commit. Fix them, then add how to avoid each" >&2
-  echo "pre-commit: one to .claude/rules/LINT.md." >&2
+  echo "pre-commit: one to AGENTS.md (Lint)." >&2
 fi
 exit "$status"

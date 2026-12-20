@@ -1,6 +1,6 @@
 {
   // Shared across Organized projects (source: hub new-project starter).
-  // Errors block the commit (.githooks/pre-commit). How to avoid each: .claude/rules/LINT.md
+  // Errors block the commit (.githooks/pre-commit). How to avoid each: AGENTS.md (Lint)
   "plugins": ["typescript", "unicorn", "oxc", "react", "import", "vitest"],
   "categories": {
     "correctness": "error"

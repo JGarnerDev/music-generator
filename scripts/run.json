@@ -1,5 +1,5 @@
 {
-  "$comment": "Dev servers and long jobs for scripts/run.ts. `npm run app` runs `up app`. A server's url has a fixed port (also in its Vite config, with strictPort: true; the hub's CLAUDE.md lists every project's ports). A server's command calls the tool directly, never an npm script that comes back here. Each guard pattern is a regex for a command that would start one of these directly; the PreToolUse hook blocks it and suggests `use`.",
+  "$comment": "Dev servers and long jobs for scripts/run.ts. `npm run app` runs `up app`. A server's url has a fixed port (also in its Vite config, with strictPort: true; the hub's AGENTS.md lists every project's ports). A server's command calls the tool directly, never an npm script that comes back here. Each guard pattern is a regex for a command that would start one of these directly; the PreToolUse hook blocks it and suggests `use`.",
   "servers": {
     "app": {
       "command": "npx vite",

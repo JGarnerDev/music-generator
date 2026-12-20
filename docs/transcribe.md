@@ -4,7 +4,7 @@ purpose: Turning a recorded guitar take into notes Claude can read, quote and re
 audience: [claude, human]
 updated: 2026-08-17
 read_order: 5
-see_also: [../README.md, ../CLAUDE.md, ../recordings/README.md, library.md, rendering.md]
+see_also: [../README.md, ../AGENTS.md, ../recordings/README.md, library.md, rendering.md]
 ---
 
 # Transcription
